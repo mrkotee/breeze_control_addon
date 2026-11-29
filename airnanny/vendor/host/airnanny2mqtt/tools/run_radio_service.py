@@ -29,7 +29,8 @@ from airnanny.real_radio import RealRadioTransport, bootstrap_port_factory, seri
 from airnanny.serial_trace import WatchedPort
 from airnanny.recovery_guard import guard_recovery_reads
 from airnanny.recovery_application import handoff_recovery_stock
-from airnanny.recovery_refusal import control_refusal_retry_safe
+from airnanny.recovery_refusal import control_refusal_retry_safe, rejoin_refusal_retry_safe
+from airnanny.rejoin_refusal_review import review_rejoin_refusal, acknowledge_rejoin_refusal
 from airnanny.service_profile import service_profile, CONTINUOUS_VERSIONS
 from airnanny.service_faults import runtime_fault_lines
 from airnanny.legacy_runtime_review import review_legacy_runtime_fault, acknowledge_legacy_runtime_fault
@@ -414,7 +415,7 @@ def establish(args, mqtt_options, state):
                         recent_serial=port.tail() if isinstance(port,WatchedPort) else None,
                         # An absence inside a truncated record proves nothing,
                         # so whether the buffer filled is part of the evidence.
-                        record_count=len(records),record_limit=records.maxlen,
+                        record_count=len(runner.records if runner else []),record_limit=records.maxlen,
                         state=state.read())
         LOCAL.mkdir(parents=True,exist_ok=True)
         trace_name='recovery_failure_'+uuid4().hex+'.private.json'
@@ -446,6 +447,8 @@ def establish(args, mqtt_options, state):
             raise RecoveryCleanTxLoss('recovery_response_timeout_new_cycle_required') from None
         if guard and runner and unacknowledged_answer_safe(exc,ledgers,guard,runner.records):
             raise RecoveryCleanTxLoss('recovery_answer_unacknowledged_new_cycle_required') from None
+        if guard and runner and rejoin_refusal_retry_safe(exc,ledgers,guard,runner.records):
+            raise RecoveryCleanTxLoss('recovery_rejoin_refused_new_cycle_required') from None
         if guard and runner and control_refusal_retry_safe(exc,ledgers,guard,runner.records):
             raise RecoveryCleanTxLoss('recovery_control_refused_new_cycle_required') from None
         if guard and runner and handshake_retry_safe(exc,ledgers,guard,runner.records):
@@ -472,6 +475,18 @@ def runtime_store_review(state, *, acknowledge=None):
         return reviewer(state,store.STORE_PATHS,validate_store=validate)
     except Exception:
         return 'not_clearable' if acknowledge is not None else dict(permitted=False,code='store_or_state_validation_failed')
+
+
+def rejoin_store_review(state, *, acknowledge=None):
+    # Owner lock is held; only the named fault's complete trace is eligible.
+    try:
+        store=firmware_modules().dual_store
+        validate=lambda slot,path:store.read(slot,path=path)
+        if acknowledge is not None:
+            return acknowledge_rejoin_refusal(state,acknowledge,store.STORE_PATHS,validate_store=validate)
+        return review_rejoin_refusal(state,store.STORE_PATHS,validate_store=validate)
+    except Exception:
+        return 'not_clearable' if acknowledge is not None else dict(permitted=False,code='trace_or_store_validation_failed')
 
 
 def argument_parser():
@@ -528,6 +543,10 @@ def main():
                        or (reason in EVIDENCE_CLEARABLE
                            and explain_fault.evidence_permits_clearing(
                                LOCAL,expected_trace=latched.get('trace'))))
+            if reason == 'retained_recovery_failed_or_unknown':
+                refused_review=rejoin_store_review(state)
+                permitted=permitted or refused_review['permitted']
+                print('  refused recovery review: '+refused_review['code'],flush=True)
             if reason in ('service_runtime_fault','radio_context_not_active'):
                 reviewed=runtime_store_review(state)
                 permitted=reviewed['permitted']
@@ -564,6 +583,8 @@ def main():
         elif acknowledged:
             if acknowledged in ('service_runtime_fault','radio_context_not_active'):
                 outcome=runtime_store_review(state,acknowledge=acknowledged)
+            elif acknowledged == 'retained_recovery_failed_or_unknown' and rejoin_store_review(state)['permitted']:
+                outcome=rejoin_store_review(state,acknowledge=acknowledged)
             else:
                 outcome=state.acknowledge(acknowledged,
                     evidence_permits=explain_fault.evidence_permits_clearing(

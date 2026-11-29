@@ -138,7 +138,7 @@ class ParentPort:
 class Rig:
     def __init__(self,root,healthy):
         self.clock=Clock();self.parents={0:healthy==0,1:healthy==1};self.ports=[]
-        self.ledgers={};self.broker=MemoryMqttBroker();self.state=ServiceState(root/'state.json')
+        self.ledgers={};self.broker=MemoryMqttBroker();self.state=ServiceState(root/'runtime/state.json')
         for slot in (0,1):
             directory=root/f'ctx{slot}';directory.mkdir()
             identity=dual_store.PINNED[slot]
@@ -146,6 +146,7 @@ class Rig:
             record.update(key_epoch_id=identity['epoch'],keyseq=0,secret_ref=f'synthetic:{slot}',
                 nwk_source_floors={})
             record['sequences']['zcl']=5
+            record['recovery'].setdefault('gate','e'*32)  # valid untouched peer for read-only identity review
             record['context'].update(ctx=slot,raw_ieee=identity['raw_ieee'],tc_ieee=identity['tc_ieee'],
                 attempt=identity['attempt'],generation=1)
             (directory/'epoch.json').write_text(json.dumps(record),encoding='utf-8')
@@ -226,6 +227,52 @@ class LateJoinTests(unittest.TestCase):
             self.assertEqual(record['next_fc'],2000)
             self.assertEqual(record['generation'],40)
             self.assertFalse(record['recovery'].get('intents'))
+
+    def test_expired_rejoin_is_refused_then_new_cycle_uses_fresh_guard_and_fc(self):
+        from unittest.mock import patch
+        from airnanny.radio_service import RecoveryCleanTxLoss
+        original=ParentPort.write
+        delayed=[]
+        def late_rejoin(port,data):
+            if data.decode().split()[1]=='REJOIN_REQUEST' and not delayed:
+                delayed.append(True)
+                port.clock.advance(2100)
+                port.feed('@TIME '+str((100000+port.clock.ms*1000)&0xffffffff))
+            return original(port,data)
+        rig=Rig.__new__(Rig)
+        with patch.object(ParentPort,'write',late_rejoin):
+            with self.assertRaisesRegex(RecoveryCleanTxLoss,'recovery_rejoin_refused_new_cycle_required'):
+                rig.__init__(self.root,0)
+        before=rig.ledgers[0].read();old_guard=before['recovery']['gate']
+        self.assertEqual(before['recovery']['intents']['REJOIN']['phase'],'BUILT_NEVER_RETRY')
+        old_fc=before['recovery']['intents']['REJOIN']['fc']
+        self.assertEqual(before['next_fc'],old_fc+32)
+        # Simulate the old service latch, then exercise the same own-trace
+        # and live-store acknowledgement used on the existing appliance.
+        from airnanny.rejoin_refusal_review import review_rejoin_refusal,acknowledge_rejoin_refusal
+        paths={s:self.root/f'ctx{s}/epoch.json' for s in (0,1)}
+        validator=lambda slot,path:dual_store.read(slot,path=path)
+        rig.state.write('BLOCKED',reason='retained_recovery_failed_or_unknown')
+        proof=review_rejoin_refusal(rig.state,paths,validate_store=validator)
+        if not proof['permitted']:
+            saved_trace=json.loads((rig.state.path.parent/rig.state.read()['trace']).read_text())
+            print('REFUSAL_REVIEW_METADATA',dict(count=saved_trace.get('record_count'),
+                rows=len(saved_trace['records']),limit=saved_trace.get('record_limit'),
+                saved_cycles=saved_trace['state'].get('cycles'),cycles=rig.state.read().get('cycles'),
+                same_guard=saved_trace['state'].get('guard')==rig.state.read().get('guard'),
+                error=saved_trace.get('error')))
+        self.assertTrue(proof['permitted'],proof)
+        saved={s:paths[s].read_bytes() for s in (0,1)}
+        self.assertEqual(acknowledge_rejoin_refusal(rig.state,'retained_recovery_failed_or_unknown',
+            paths,validate_store=validator),'cleared')
+        self.assertEqual({s:paths[s].read_bytes() for s in (0,1)},saved)
+        args=launcher.argument_parser().parse_args(['--firmware-version','33'])
+        rig.loop=launcher.establish(args,MqttRuntimeConfig(MqttConfig(host='127.0.0.1')),rig.state)
+        rig.port=rig.ports[-1];self.addCleanup(rig.close)
+        rig.wait(lambda:rig.loop.radio.connected)
+        after=rig.ledgers[0].read()
+        self.assertNotEqual(after['recovery']['gate'],old_guard)
+        self.assertEqual(after['recovery']['intents']['REJOIN']['fc'],old_fc+32)
 
     def exercise(self,healthy,*,failure=None,drop_reply=None,wrap=False):
         rig=self.rig(healthy);missing=1-healthy;radio=rig.loop.radio

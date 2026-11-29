@@ -1,4 +1,5 @@
-"""A refused startup commit permits a fresh cycle only with full TX proof."""
+"""Known startup refusals permit a fresh cycle only with full TX/store proof."""
+import hashlib
 from .radio_service import RECOVERY_FRAMES, sent_frame_proven
 
 COMMANDS = frozenset(('INFO', 'STATUS', 'STATS', 'BIND', 'ACTIVE_DISCOVERY_BEACON_REQUEST',
@@ -39,7 +40,36 @@ def control_refusal_retry_safe(error, ledgers, guard, records):
         return False
 
 
-def _proven(error, ledgers, guard, records):
+def rejoin_refusal_retry_safe(error, ledgers, guard, records):
+    """A refused REJOIN is consumed, never resent; only a new cycle is allowed."""
+    try:
+        return _proven(error,ledgers,guard,records,rejoin=True)
+    except (KeyError,TypeError,ValueError,AttributeError,OSError):
+        return False
+
+
+def _refused_rejoin_proven(command,record,slot,guard):
+    recovery=record.get('recovery') or {}
+    intents=recovery.get('intents') or {}
+    if recovery.get('state')!='DISCOVERING' or set(intents)!={'REJOIN'}:
+        return False
+    intent=intents['REJOIN']
+    raw=bytes.fromhex(command.get('mac',''))
+    return (recovery.get('gate')==guard and command.get('guard')==guard
+        and command.get('generation')==str(record['generation'])
+        and command.get('epoch')==record['key_epoch_id']
+        and command.get('attempt')==record['context']['attempt']
+        and type(intent.get('ctx')) is int and intent['ctx']==slot
+        and intent.get('phase')=='BUILT_NEVER_RETRY' and intent.get('result') is None
+        and len(raw)==53 and hashlib.sha256(raw).hexdigest()==intent.get('sha256')==command.get('hash')
+        and type(intent.get('fc')) is int and intent['fc']>=32
+        and int.from_bytes(raw[34:38],'little')==intent['fc']
+        and command.get('fc')==str(intent['fc'])
+        and type(intent.get('block_end')) is int and intent['block_end']==intent['fc']+31
+        and record['next_fc']==intent['block_end']+1)
+
+
+def _proven(error, ledgers, guard, records, *, rejoin=False):
     if str(error) != 'FIRMWARE_ERROR' or not records or len(records) >= 4096 or set(ledgers) != {0, 1}:
         return False
     if not isinstance(guard, str) or len(guard) != 32 or any(c not in '0123456789abcdef' for c in guard):
@@ -61,14 +91,16 @@ def _proven(error, ledgers, guard, records):
     if not order or order[0] != '1' or commands['1'][0] != 'INFO':
         return False
     errors = [r['fields'] for r in records if r.get('kind') == 'ERROR']
-    if len(errors) != 1 or errors[0].get('reason') != 'control_state':
+    refusal_reason='rejoin_state' if rejoin else 'control_state'
+    if len(errors) != 1 or errors[0].get('reason') != refusal_reason:
         return False
     refused = errors[0]
     identifier = refused.get('id')
     if identifier not in commands or identifier != order[-1]:
         return False
     verb, command = commands[identifier]
-    if verb != 'PARENT_LINK_ACTIVE' or command.get('ctx') not in ('0', '1') or command.get('session') != '1':
+    expected_verb='REJOIN_REQUEST' if rejoin else 'PARENT_LINK_ACTIVE'
+    if verb != expected_verb or command.get('ctx') not in ('0', '1') or command.get('session') != '1':
         return False
     if not command.get('boot') or refused.get('boot') != command['boot']:
         return False
@@ -108,6 +140,8 @@ def _proven(error, ledgers, guard, records):
         return False
     for request_id, (request_verb, request_fields) in commands.items():
         if request_verb in CLASSES:
+            if rejoin and request_id==identifier:
+                continue  # Explicit refusal, with no ACCEPT/DONE (checked above).
             # A request with neither ACCEPT nor DONE is an unknown outcome,
             # not proof that the dongle transmitted nothing.
             if (False, request_fields.get('ctx'), request_id, None) not in accepted:
@@ -126,6 +160,10 @@ def _proven(error, ledgers, guard, records):
                 return False
             continue
         intents = recovery.get('intents') or {}
+        if rejoin and slot==named:
+            if not _refused_rejoin_proven(command,record,slot,guard):
+                return False
+            continue
         if slot != named and recovery.get('state') == 'DISCOVERING' and not intents:
             if any(ctx == slot for ctx, _ in secured):
                 return False

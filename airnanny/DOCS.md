@@ -7,6 +7,22 @@ dual-PAN firmware.
 The add-on publishes state only from confirmed device state. A command sent
 from Home Assistant is never reflected as state until the device confirms it.
 
+## Expired rejoin recovery (0.21.33)
+
+When the dongle explicitly refuses a prepared REJOIN before accepting its
+frame, the bridge now verifies the full transcript and durable intent before
+starting fresh recovery. The two-second beacon window can expire while the
+host prepares the request. The consumed counter block remains spent; the
+next cycle uses a new guard and a new block. The refused frame is never
+replayed, and repeated failures use the existing bounded backoff.
+
+An existing `retained_recovery_failed_or_unknown` block can be acknowledged
+only after its own complete trace and both current identity-validated stores
+prove this exact refusal and account for all reserved counters. The review
+changes service state only. Other uncertain recovery outcomes stay blocked.
+No dongle firmware update is required. The cause of the earlier radio result
+timeout remains unconfirmed.
+
 ## Radio driver recovery (0.21.32)
 
 On V33–V35 a safe management-poll refusal before RF transmission now starts
