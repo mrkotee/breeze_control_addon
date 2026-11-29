@@ -393,6 +393,14 @@ class RealRadioTransport:
             return
         if not p.accepted or f['cleanup'] != 'safe' or f['reboot_required'] != '0':
             raise SerialFault('radio_tx_cleanup_or_acceptance')
+        # Frozen V33+ emits these names after its terminal owner has
+        # aborted and quiesced the radio. Acceptance, binding and safe
+        # cleanup were checked above. The frame may have reached air:
+        # use the disconnect path to fail pending commands as unknown,
+        # never as a clean retryable miss, then recover with fresh FCs.
+        if self.firmware_version >= 33 and f['result'] in (
+                'tx_watchdog_abort','tx_end_abort','tx_usb_abort','tx_terminal_abort'):
+            raise SerialFault('radio_tx_lifecycle_aborted')
         if f['result'] not in ('local_tx_ok', 'no_ack', 'cca_fail', 'invalid_ack', 'aborted', 'error',
                                'watchdog', 'end', 'usb', 'loss'):
             raise SerialFault('radio_unknown_tx_result')

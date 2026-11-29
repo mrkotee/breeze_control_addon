@@ -7,6 +7,20 @@ dual-PAN firmware.
 The add-on publishes state only from confirmed device state. A command sent
 from Home Assistant is never reflected as state until the device confirms it.
 
+## Radio terminal abort recovery (0.21.34)
+
+The bridge now recognizes V33–V35 watchdog, end, USB and terminal abort
+results after verifying request acceptance and safe cleanup. It closes the
+old session and runs fresh recovery with preserved counters. An interrupted
+control command fails as unknown and is never replayed or treated as a clean
+retryable miss. Unsafe cleanup and unknown result names remain blocked.
+
+An old `radio_unknown_tx_result` block needs explicit acknowledgement and a
+live review of both stores, counter and generation accounting, and complete
+service/late-join recovery history. This migration refuses application work
+and incomplete history. It changes service state only. No firmware update is
+required; the underlying watchdog trigger has not been established.
+
 ## Expired rejoin recovery (0.21.33)
 
 When the dongle explicitly refuses a prepared REJOIN before accepting its

@@ -122,6 +122,17 @@ class NotableRecords:
             air = ''
             if fields.get('result') == 'error' and 'rf_start_us' in fields:
                 air = ' air=%s' % ('no' if fields['rf_start_us'] == '0' else 'yes')
+            if fields.get('result') in ('tx_watchdog_abort','tx_end_abort','tx_usb_abort','tx_terminal_abort'):
+                # Preserve the facts needed to separate queue/CCA delay from
+                # a missing driver callback if this happens again. Only
+                # bounded numeric fields and an owned verb enter the log.
+                if verb in ('MANAGEMENT_POLL','TYPE07_FAN','REJOIN_REQUEST','DEVICE_ANNOUNCE','END_DEVICE_TIMEOUT'):
+                    air+=' command='+verb
+                for key in ('id','rf_start_us','time_us','cca_attempts','cca_busy','cca_preair',
+                            'submit_reason','submit_state','diag_wait','diag_timeouts','mac_retries'):
+                    value=fields.get(key)
+                    if isinstance(value,str) and value.isascii() and value.isdigit() and len(value)<=10 and int(value)<=0xffffffff:
+                        air+=' '+key+'='+value
             return 'ctx%s %s ended %s cleanup=%s%s' % (
                 fields.get('ctx'), kind.lower(), fields.get('result'),
                 fields.get('cleanup'), air)

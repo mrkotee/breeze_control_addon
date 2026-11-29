@@ -36,6 +36,7 @@ from airnanny.service_faults import runtime_fault_lines
 from airnanny.legacy_runtime_review import review_legacy_runtime_fault, acknowledge_legacy_runtime_fault
 from airnanny.mqtt_runtime_review import review_mqtt_runtime_fault, acknowledge_mqtt_runtime_fault
 from airnanny.context_stop_review import review_context_stop, acknowledge_context_stop
+from airnanny.tx_abort_review import review_tx_abort_latch, acknowledge_tx_abort_latch
 from airnanny.radio_service import (ServiceState, ServiceLock, BoundedLedger, ServiceBlocked,
                                    OPERATOR_CLEARABLE, EVIDENCE_CLEARABLE,
                                    PersistentRadioService, StartupUnavailable, ReadinessPolls,
@@ -324,7 +325,7 @@ def establish(args, mqtt_options, state):
             # the observer runs before the record is dispatched, while the
             # request is pending. Afterwards only the id survives.
             verb=None
-            if kind=='ERROR' and 'id' in fields:
+            if kind in ('ERROR','TXDONE') and 'id' in fields:
                 try:verb=radio.verb_for(int(fields['id']))
                 except Exception:verb=None
             notable(kind,fields,verb)
@@ -463,6 +464,10 @@ def runtime_store_review(state, *, acknowledge=None):
         store=firmware_modules().dual_store
         validate=lambda slot,path:store.read(slot,path=path)
         record = state.read()
+        if record.get('reason') == 'radio_unknown_tx_result':
+            if acknowledge is not None:
+                return acknowledge_tx_abort_latch(state,acknowledge,store.STORE_PATHS,validate_store=validate)
+            return review_tx_abort_latch(state,store.STORE_PATHS,validate_store=validate)
         if record.get('reason') == 'radio_context_not_active':
             if acknowledge is not None:
                 return acknowledge_context_stop(state,acknowledge,store.STORE_PATHS,validate_store=validate)
@@ -547,7 +552,7 @@ def main():
                 refused_review=rejoin_store_review(state)
                 permitted=permitted or refused_review['permitted']
                 print('  refused recovery review: '+refused_review['code'],flush=True)
-            if reason in ('service_runtime_fault','radio_context_not_active'):
+            if reason in ('service_runtime_fault','radio_context_not_active','radio_unknown_tx_result'):
                 reviewed=runtime_store_review(state)
                 permitted=reviewed['permitted']
                 print('  durable store review: '+reviewed['code'],flush=True)
@@ -558,8 +563,8 @@ def main():
                 # cannot diagnose an unhandled exception during service.
                 for line in runtime_fault_lines(latched):
                     print(line, flush=True)
-            elif reason == 'radio_context_not_active':
-                print('  original STATUS fields were not retained; current durable boundary reviewed above',flush=True)
+            elif reason in ('radio_context_not_active','radio_unknown_tx_result'):
+                print('  original receipt fields were not retained; current durable boundary reviewed above',flush=True)
             else:
                 if latched.get('trace') is None:
                     # A latch raised while the service was running records no
@@ -581,7 +586,7 @@ def main():
             print('acknowledgement for '+acknowledged+' was already used on this run;',flush=True)
             print('  clear the field so a returning fault still stops for a person',flush=True)
         elif acknowledged:
-            if acknowledged in ('service_runtime_fault','radio_context_not_active'):
+            if acknowledged in ('service_runtime_fault','radio_context_not_active','radio_unknown_tx_result'):
                 outcome=runtime_store_review(state,acknowledge=acknowledged)
             elif acknowledged == 'retained_recovery_failed_or_unknown' and rejoin_store_review(state)['permitted']:
                 outcome=rejoin_store_review(state,acknowledge=acknowledged)

@@ -18,7 +18,7 @@ from .service_faults import exception_details, runtime_fault_lines
 RECOVERABLE = frozenset(('serial_io_error', 'serial_disconnected', 'serial_open_failed',
                          'radio_parent_link_lost', 'radio_result_timeout',
                          'late_join_refused_after_secured_intent',
-                         'radio_poll_submission_refused'))
+                         'radio_poll_submission_refused', 'radio_tx_lifecycle_aborted'))
 
 # Reasons the firmware returns INSTEAD of transmitting. `management_tx` and
 # `management_control` answer with one of these before they touch the radio:
@@ -183,6 +183,9 @@ REFUSAL_REMEDY = ('the dongle refused this command and transmitted nothing:'
                   ' FIRMWARE line above names the command.')
 
 REMEDIES = {
+    'radio_tx_lifecycle_aborted':
+        'the firmware aborted an accepted frame and proved safe cleanup.'
+        ' Pending commands fail as unknown and are never replayed; fresh recovery uses new counters.',
     'recovery_rejoin_refused_new_cycle_required':
         'the firmware refused the prepared rejoin before accepting its frame.'
         ' The spent counter stays consumed; a new cycle uses a fresh guard and counter.',

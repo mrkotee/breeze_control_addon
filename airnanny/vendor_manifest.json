@@ -1,6 +1,6 @@
 {
   "build_inputs_verified": 445,
-  "files": 1410,
+  "files": 1412,
   "paths": [
     "host/airnanny2mqtt/src",
     "host/airnanny2mqtt/tools",
@@ -1375,10 +1375,10 @@
     "host/airnanny2mqtt/src/airnanny/radio_requests.py": "4f10ad286cb98fbac458253697af70ec20a1892a693da211da985917a552e00b",
     "host/airnanny2mqtt/src/airnanny/radio_retry.py": "b3886bbadc44cd88cdf5a243a20e63ece207a8c805b1a1e59df5d9e88818833d",
     "host/airnanny2mqtt/src/airnanny/radio_runtime.py": "ccd422ba7010f885846694e0b289e032fc45e064615ef5953bb15204c89e4c50",
-    "host/airnanny2mqtt/src/airnanny/radio_service.py": "1242b4901c3692cbd01a11371e115116526dfa9c0b2d0ff9865083b708324665",
+    "host/airnanny2mqtt/src/airnanny/radio_service.py": "4a037e64249e489de94dd93a3230b904fdaeaca5b128ba6aff2b179dc508cd1a",
     "host/airnanny2mqtt/src/airnanny/radio_surface.py": "890dbb0395392d5b0b532b5251a06842ea207afa86f708928f890886b0e88c42",
     "host/airnanny2mqtt/src/airnanny/radio_wire.py": "f8626634ad29aacb80b27aec499a609aa674f55349c45c8c64eba3a95b7ddfa3",
-    "host/airnanny2mqtt/src/airnanny/real_radio.py": "228edc6a477ada54a58d46dd9ff0967e3ad27eda857020ff63894de378d54d2f",
+    "host/airnanny2mqtt/src/airnanny/real_radio.py": "91e7605ba638e33772190fc7d1ef15dfc1cb9f6560be638042be15a86468cd90",
     "host/airnanny2mqtt/src/airnanny/recovery_application.py": "ec4dcd3f90e9a91f9f0fdf8c1579a969c54673519588ad1b362dbfa3e1d03dc0",
     "host/airnanny2mqtt/src/airnanny/recovery_guard.py": "f2fe85ecf85902793069538f001764149675176a946a4b4bc1fb5a0bf6cabd13",
     "host/airnanny2mqtt/src/airnanny/recovery_refusal.py": "b2bacd0d3f7509bd936abdb2b736198ecd0a5a39b6b4e0f9a2d623cab15f2a12",
@@ -1389,11 +1389,12 @@
     "host/airnanny2mqtt/src/airnanny/service_diagnostics.py": "dbc4e825464a113fdc6ea161b917e3d86e961ebeaff63646a0a1a17acc1d9ad5",
     "host/airnanny2mqtt/src/airnanny/service_faults.py": "9f961539acee6a8d91bc36162dd68fb9abae53a8ba725c9ad93a1bd3d839223e",
     "host/airnanny2mqtt/src/airnanny/service_profile.py": "18b3b98eb8d1af597102b1baa10b198f6ec46442603e10f96cf9375223191c4f",
-    "host/airnanny2mqtt/src/airnanny/service_report.py": "972e209ed71d3be9295670f20b0a9ea6c8a8d01269033f21e14a43dbe9e7e32d",
-    "host/airnanny2mqtt/src/airnanny/service_snapshot.py": "5e90e032d5b5137938d06ac83a958ef8912a079430fd17291ef12cc87ed2bf2f",
+    "host/airnanny2mqtt/src/airnanny/service_report.py": "6b353859d084bfda32f752ae7c4f68199d7cb0b4b7af0559698411bb0e8e720e",
+    "host/airnanny2mqtt/src/airnanny/service_snapshot.py": "1992fba04ff75ca878e99aa982331fc27b9d4b8f19c6100a1506fe6a09d7424a",
     "host/airnanny2mqtt/src/airnanny/state.py": "1ada38f673285c815e917fca391417d6751093e1a0ca073f7cd79fd2583522a0",
     "host/airnanny2mqtt/src/airnanny/status_observations.py": "f0aca98ac2aa25a3b8c4e32b3f99c5979ad086e1b0b19200c1ed04de78dcba12",
     "host/airnanny2mqtt/src/airnanny/transport.py": "149f1ddff676dec75e5ada99cd4aafdce0b64723448743c1817cf10b862fdb28",
+    "host/airnanny2mqtt/src/airnanny/tx_abort_review.py": "785cb445bd31431a84a17a6adb450fdc76d6048409909256b5ee4063bdc65316",
     "host/airnanny2mqtt/src/airnanny/water_tank.py": "2d01dbd27fef47bcef18c1ea094e7d207468a72a3a8c2b7a21c59335adda270b",
     "host/airnanny2mqtt/src/airnanny/zcl.py": "bbe6951a00b10b80f7831dcd6b699dcb6c08e5ba0bce6295d3117ed211a696e9",
     "host/airnanny2mqtt/tools/build_addon.py": "019f692a600c90db6f3e0f3bf9df5f74f448c86d3f852af83b9c215f8109dd23",
@@ -1420,13 +1421,14 @@
     "host/airnanny2mqtt/tools/report_service_state.py": "7ccc4a2c5de420844f070f890b43257ec91aa4a6a83fc52faa27be3cc300d387",
     "host/airnanny2mqtt/tools/run_late_join_hardware_proof.py": "76016d1fdfb4059c317885398e0e2e5c3c0131c16039c9bc2b28dc0d52e344b5",
     "host/airnanny2mqtt/tools/run_radio_daemon.py": "b1aee20e04817406080d68d8f35056ee3b90af1d619085ff9ce028d3a8cbd65c",
-    "host/airnanny2mqtt/tools/run_radio_service.py": "d95848a4ece13346c637532b8d2f72fa77c46ba852818824079971a3fe7fa54f",
+    "host/airnanny2mqtt/tools/run_radio_service.py": "fb91ef3f21805cf0b5434812859c9512c4045cfed5c3c3bfff6c0170eb7c17f4",
     "host/airnanny2mqtt/tools/run_radio_service_proof.py": "3869be65d3c6c965b2c10dad068a722fb660463bc8f7441184ac9b322613b32a",
     "host/airnanny2mqtt/tools/service_proof_commands.py": "f896f451d9a977d8d3bcd60b64d061cff6364675ad7be33d248c36bc6dc47e47",
     "host/airnanny2mqtt/tools/survey_radio.py": "43b6c3fd03c6c4df6a1fdf8456bd75ba6f6a8efc717bce219fa7e47afa8b7c3e",
     "host/airnanny2mqtt/tools/test_late_join_offline.py": "fafc84e38b0df1b4cdef8d9c403731af27f952bec41142c9024014e045585098",
-    "host/airnanny2mqtt/tools/test_poll_refusal_offline.py": "fd99fdd138f240df720ce2325f446994890c40e4003a69657b20ebbbe9096055"
+    "host/airnanny2mqtt/tools/test_poll_refusal_offline.py": "fd99fdd138f240df720ce2325f446994890c40e4003a69657b20ebbbe9096055",
+    "host/airnanny2mqtt/tools/test_tx_abort_offline.py": "3cf9bfd97e82bcb0ab4985d250e31711d1276bd038aa619b09e848e2d545ea05"
   },
-  "source_revision": "a0219c2554dfd5d7c631d1928379245b8b2670df",
+  "source_revision": "4c637d3216662eb2c8c84e0445ee02387ba98a60",
   "source_tree_dirty": false
 }
