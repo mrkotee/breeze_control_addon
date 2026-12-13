@@ -208,6 +208,47 @@ class LateJoinTests(unittest.TestCase):
     def rig(self,healthy):
         rig=Rig(self.root,healthy);self.addCleanup(rig.close);return rig
 
+    def test_poll_deadline_during_reservation_does_not_wedge_next_setter(self):
+        from airnanny.application_reservation import pristine_unused
+        rig=self.rig(0);radio=rig.loop.radio;ledger=rig.ledgers[0]
+        device=rig.loop.daemon.adapters['second_bedroom'].device
+        rig.port.application(0,baseline(seq=10,fan=4));rig.port.application(0,status(seq=10,fan=4))
+        rig.wait(lambda:device.snapshot().status_fresh and radio.application_prepare_ready('dual-ctx0'))
+        start=ledger.read()['next_fc'];peer=rig.ledgers[1].read()['next_fc']
+        original=ledger._write;delayed=[]
+        def slow_reservation(record):
+            result=original(record)
+            intent=record.get('recovery',{}).get('intents',{}).get('TYPE07')
+            if not delayed and pristine_unused(intent,0,record['generation'],next_fc=record['next_fc']):
+                delayed.append(True)
+                rig.clock.advance(max(1,radio._poll_due[0]-rig.clock.now_ms()+5))
+                rig.port.feed('@TIME '+str((100000+rig.clock.ms*1000)&0xffffffff))
+            return result
+        ledger._write=slow_reservation
+        topic=rig.loop.daemon.adapters['second_bedroom'].topics.command('fan')
+        rig.broker.inject(topic,b'3')
+        rig.wait(lambda:device.result is not None)
+        self.assertEqual(device.result.reason,'tx_error')
+        self.assertFalse(any(v=='TYPE07_FAN' for v,f in rig.port.commands))
+        unused=ledger.read()['recovery']['intents']['TYPE07']
+        self.assertTrue(pristine_unused(unused,0,ledger.read()['generation'],next_fc=start+32))
+        # A later, fresh operator request gets a new reservation. The earlier
+        # failed logical command and its ciphertext are never replayed.
+        rig.wait(lambda:radio.application_prepare_ready('dual-ctx0'))
+        rig.port.application(0,status(seq=10,fan=4))
+        rig.wait(lambda:device.snapshot().status_fresh)
+        rig.broker.inject(topic,b'3');rig.wait(lambda:device.result is not None)
+        self.assertEqual(type(device.result).__name__,'CommandCompleted')
+        commands=[f for v,f in rig.port.commands if v=='TYPE07_FAN']
+        self.assertEqual([int(f['fc']) for f in commands],[start+32])
+        self.assertEqual(ledger.read()['recovery']['application_history'],[unused])
+        rig.wait(lambda:radio.application_prepare_ready('dual-ctx0'))
+        rig.broker.inject(topic,b'4');rig.wait(lambda:device.result is not None)
+        self.assertEqual(type(device.result).__name__,'CommandCompleted')
+        self.assertEqual(device.snapshot().fan,4)
+        self.assertEqual([int(f['fc']) for v,f in rig.port.commands if v=='TYPE07_FAN'],[start+32,start+64])
+        self.assertEqual(rig.ledgers[1].read()['next_fc'],peer)
+
     def test_malformed_opening_info_retries_without_radio_or_store_mutation(self):
         from unittest.mock import patch
         from airnanny.radio_service import RecoveryCleanTxLoss

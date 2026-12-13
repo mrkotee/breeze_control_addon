@@ -3,6 +3,8 @@ from .real_radio import RealRadioTransport
 from .radio_wire import number, mac_bytes
 from .serial_support import SerialFault
 
+APPLICATION_PREPARE_MARGIN_MS = 250
+
 
 class LateJoinRadioTransport(RealRadioTransport):
     def __init__(self, *args, **kwargs):
@@ -35,6 +37,13 @@ class LateJoinRadioTransport(RealRadioTransport):
         # An overdue poll is serviced before allocating/encrypting a setter;
         # firmware requires a recent idle poll as well as the startup count.
         return self.clock.now_ms()<self._poll_due[slot]
+
+    def application_prepare_ready(self,context_id):
+        if not self.application_ready(context_id):return False
+        slot=self.by_context[context_id].slot
+        # Durable reservation and encryption take time. Leave room before the
+        # next poll is due; the submission gate still checks again afterwards.
+        return self._poll_due[slot]-self.clock.now_ms()>=APPLICATION_PREPARE_MARGIN_MS
 
     def pump(self):
         super().pump()

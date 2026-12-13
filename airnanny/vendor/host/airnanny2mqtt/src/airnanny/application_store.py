@@ -1,13 +1,15 @@
 """V29 repeated application intents over each existing durable context ledger.
 
-Preserves the recovery-chain writer and every consumed FC. Only a concluded,
-locally successful previous intent allows a new application reservation.
+Preserves the recovery-chain writer and every consumed FC. A concluded
+successful/clean-miss intent, or an explicitly enabled pristine reservation
+that never reached the radio hook, permits a new block, never counter reuse.
 """
 import copy
 from uuid import uuid4
+from .application_reservation import pristine_unused
 
 
-def reserve_repeat(ledger, context, epoch, key_sequence, *, allow_clean_miss=False):
+def reserve_repeat(ledger, context, epoch, key_sequence, *, allow_clean_miss=False, allow_unused=False):
     identity = ledger.identity
     if (context, epoch, key_sequence) != (f'dual-ctx{ledger.ctx}', identity['epoch'], identity['keyseq']):
         raise ValueError('application counter context mismatch')
@@ -22,7 +24,8 @@ def reserve_repeat(ledger, context, epoch, key_sequence, *, allow_clean_miss=Fal
     if previous is not None:
         clean = (allow_clean_miss and previous.get('retry_safe') is True
                  and previous.get('result') in ('no_ack', 'invalid_ack', 'cca_fail'))
-        if previous.get('phase') != 'CONCLUDED' or not (previous.get('result') == 'local_tx_ok' or clean):
+        unused=(allow_unused and pristine_unused(previous,ledger.ctx,record['generation'],next_fc=record['next_fc']))
+        if not unused and (previous.get('phase') != 'CONCLUDED' or not (previous.get('result') == 'local_tx_ok' or clean)):
             raise ValueError('prior uncertain intent is consumed; no automatic retry')
         recovery.setdefault('application_history', []).append(copy.deepcopy(previous))
     fc = record['next_fc']

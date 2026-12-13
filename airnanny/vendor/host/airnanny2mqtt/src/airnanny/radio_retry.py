@@ -122,7 +122,7 @@ class RetryingCommandDevice(AirNannyDevice):
             if not radio.running:
                 return False
             radio = radio.backend  # Readiness only; sends retain lifecycle gating.
-        ready = getattr(radio, 'application_ready', lambda ctx: True)
+        ready = getattr(radio, 'application_prepare_ready', None) or getattr(radio, 'application_ready', lambda ctx: True)
         return ready(self.config.context.identity)
 
     def _receive_validated(self, decoded):

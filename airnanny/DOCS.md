@@ -7,6 +7,19 @@ dual-PAN firmware.
 The add-on publishes state only from confirmed device state. A command sent
 from Home Assistant is never reflected as state until the device confirms it.
 
+## Commands after an unused reservation (0.21.35)
+
+Fixes commands becoming permanently `internal` even though device statuses
+remain online. If saving a counter reservation crosses the next poll deadline,
+the frame can be refused before submission, leaving an unused spent block.
+A fresh request can now archive that exact untouched reservation and use a
+new counter. The original block is never reused and the failed command is
+not replayed. Built or handed frames and unknown results remain protected.
+Command preparation also leaves a short margin before the next poll.
+
+Existing counters, keys, identities and confirmed-state publishing are
+preserved. No dongle firmware update is required.
+
 ## Radio terminal abort recovery (0.21.34)
 
 The bridge now recognizes V33–V35 watchdog, end, USB and terminal abort

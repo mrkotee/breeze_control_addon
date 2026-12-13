@@ -204,6 +204,9 @@ def command_block_reason(ledger):
     if intent is None:
         return None
     phase, result = intent.get('phase'), intent.get('result')
+    from .application_reservation import pristine_unused
+    if pristine_unused(intent,getattr(ledger,'ctx',None),record.get('generation'),next_fc=record.get('next_fc')):
+        return None  # A fresh V32+ command can archive this untouched block.
     if phase != 'CONCLUDED':
         return ('the previous command on this context never reached a durable'
                 ' conclusion (phase %s). No further setter can be built on'

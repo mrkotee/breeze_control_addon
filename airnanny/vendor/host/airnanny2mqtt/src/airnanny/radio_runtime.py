@@ -27,7 +27,8 @@ class ProductionCounters:
     def reserve(self, context, epoch, key_sequence, count):
         try:
             ledger = self.ledgers[context]
-            block = (reserve_repeat(ledger, context, epoch, key_sequence, allow_clean_miss=self.retry_commands) if self.repeat_commands
+            block = (reserve_repeat(ledger, context, epoch, key_sequence, allow_clean_miss=self.retry_commands,
+                                    allow_unused=self.retry_commands) if self.repeat_commands
                      else ledger.reserve_application(context, epoch, key_sequence, 32))
         except Exception:
             raise ValueError('durable_counter_reservation_failed') from None
