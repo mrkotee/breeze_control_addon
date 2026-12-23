@@ -49,6 +49,9 @@ def parse_record(line):
 
 def command(verb, identifier, *, boot=None, ctx=None, **fields):
     spec = SURFACE['commands'].get(verb)
+    if verb == 'STATUS_REQUEST':
+        # V36 adds one explicitly typed envelope. Older profiles never submit it.
+        spec = SURFACE['commands']['TYPE07_FAN']
     if spec is None or type(identifier) is not int or not 0 < identifier <= 0xffffffff:
         raise ValueError('radio command identity')
     values = dict(id=str(identifier))

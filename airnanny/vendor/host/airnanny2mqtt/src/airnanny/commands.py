@@ -63,7 +63,7 @@ def build(request: CommandRequest, baseline: Baseline, status: Type06 | None,
     b, s, kind, value = baseline.frame, status, request.kind, request.value
     if s.fan_raw > 6 or s.mode_raw > 2: raise CommandError("unsupported_state")
     if not b.known_match(s): raise CommandError("state_mismatch")
-    if kind in ("humidifier", "night", "power") and not baseline.live:
+    if kind in ("humidifier", "night", "power") and not (baseline.live or baseline.restored):
         raise CommandError("no_live_baseline")
     if kind in ("temp", "humidifier", "night", "power") and b.target_tenths != s.target_tenths:
         raise CommandError("state_mismatch")

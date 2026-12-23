@@ -1,5 +1,5 @@
 name: AirNanny Dual-PAN Bridge
-version: "0.21.35"
+version: "0.21.36"
 slug: airnanny
 description: Two AirNanny A7 units on separate Zigbee PANs, bridged to Home Assistant over MQTT
 url: https://github.com/mrkotee/breeze_control_addon
@@ -81,7 +81,9 @@ schema:
   # clear-channel threshold shifted by the amplifier's receive gain, without
   # which an idle channel can read as occupied and a frame fails before it
   # goes on air. The wire protocol is the same in all three.
-  firmware_version: "int(33,35)"
+  # 36 adds explicit application status requests and revalidated persistent
+  # control templates. Select it only after installing the V36 application.
+  firmware_version: "int(33,36)"
   # Empty keeps the dongle pinned in the frozen milestone -- the original
   # PCA10059. The USB serial comes from the chip, so a replacement board has
   # a different one and the service would report dongle_absent; naming it

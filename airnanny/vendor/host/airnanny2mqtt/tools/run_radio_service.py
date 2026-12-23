@@ -234,7 +234,7 @@ def establish(args, mqtt_options, state):
             def check_identity(self):
                 self.info=self.command('INFO')
                 expected=dict(identity=f'airnanny_dual_pan_runtime_v{firmware_version}',version=str(firmware_version),wire='10',contexts='2',
-                              channel='21',crypto='host_only',application_tx=('typed_type07_repeat_late_join' if firmware_version>=33 else 'typed_type07_repeat'),pending_tx='0',
+                              channel='21',crypto='host_only',application_tx=('typed_type07_repeat_late_join_query' if firmware_version>=36 else 'typed_type07_repeat_late_join' if firmware_version>=33 else 'typed_type07_repeat'),pending_tx='0',
                               max_run_seconds='0',max_total_polls_per_context='4294967295')
                 if any(self.info.get(k)!=v for k,v in expected.items()):
                     raise RuntimeError('recovery_firmware_mismatch')
@@ -375,9 +375,15 @@ def establish(args, mqtt_options, state):
         daemon=ServiceDaemon(config,radio.clock,radio,mqtt,counters,command_retries=firmware_version>=32,
                              rollover_successor=rollover_successor,log=AnnouncingEventLog(command_announce))
         by_context={f'dual-ctx{slot}':ledger for slot,ledger in ledgers.items()}
-        loop=RadioServiceSession(daemon,radio,DurableApplicationIngress(daemon,by_context,remotes),
+        ingress=DurableApplicationIngress(daemon,by_context,remotes)
+        loop=RadioServiceSession(daemon,radio,ingress,
                                  verdict_hook=counters.application_result,announce=announce)
         loop.records=records
+        if firmware_version>=36:
+            from airnanny.independent_control import IndependentControl
+            loop.independent=IndependentControl(daemon,radio,counters,
+                state.path.parent/'control_templates',remotes,announce=announce,
+                controller_short=ingress.controller_short)
         # Why the bridge is degraded, which no per-device topic can say.
         # Attached before start, so the first broker connection announces it
         # alongside the documents the reviewed daemon re-establishes.

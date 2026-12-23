@@ -7,6 +7,7 @@ fresh recovery, with all consumed counters preserved and no command replay.
 import re
 from .legacy_runtime_review import _review_settled_runtime_fault, _acknowledge_runtime_fault
 from .application_reservation import pristine_unused
+from .query_history import query_range_blocks
 
 REASON='radio_context_not_active'
 
@@ -25,6 +26,11 @@ def _applications(slot,store,next_fc):
         raise ValueError('application history incomplete')
     applications=history+([current] if current is not None else [])
     for intent in applications:
+        if isinstance(intent,dict) and intent.get('phase')=='CONCLUDED_QUERY_RANGE':
+            if intent is current:
+                raise ValueError('range cannot stand for an outstanding intent')
+            next_fc+=32*query_range_blocks(intent,slot,store['generation'],next_fc)
+            continue
         if (not isinstance(intent,dict) or type(intent.get('ctx')) is not int or intent['ctx']!=slot
                 or type(intent.get('generation')) is not int or intent['generation']!=store['generation']
                 or type(intent.get('fc')) is not int or intent['fc']!=next_fc

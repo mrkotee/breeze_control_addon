@@ -26,6 +26,10 @@ class DurableApplicationIngress:
         self._stock_shorts = {}
         self._remote_messages = OrderedDict()
 
+    def controller_short(self, context_id):
+        """Current-session address learned from the pinned authenticated remote."""
+        return self._stock_shorts.get(context_id)
+
     def __call__(self, context_id, raw, fields):
         device = self.daemon.collection.by_context[context_id]
         ctx = device.config.context

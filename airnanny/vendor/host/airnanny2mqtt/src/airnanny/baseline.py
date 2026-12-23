@@ -12,11 +12,13 @@ class Baseline:
     remote_pending: bool = False
     status_revision: int = 0
     status_snapshot: Type06 | None = None
+    restored: bool = False
 
     def remote(self, frame: Type07, source: int, local_short: int) -> bool:
         if source in (0, 0xffff, local_short) or frame.fan_raw > 6 or frame.mode_raw > 2:
             return False
         self.frame, self.valid, self.live, self.source = frame, True, True, source
+        self.restored = False
         self.remote_pending = True
         self.generation += 1
         return True

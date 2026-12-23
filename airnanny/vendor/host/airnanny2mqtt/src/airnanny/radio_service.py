@@ -445,6 +445,9 @@ class RadioServiceSession(RadioDaemonLoop):
 
     def pump(self):
         super().pump()
+        independent = getattr(self, 'independent', None)
+        if independent is not None:
+            independent.pump()
         self.daemon.release_held_commands()
         late_join=getattr(self,'late_join',None)
         if late_join is not None:

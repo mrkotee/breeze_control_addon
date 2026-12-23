@@ -186,7 +186,7 @@ class AirNannyDevice:
             age, s.power if s else None, s.fan if s else None, s.mode if s else None,
             display_target(s.target_tenths) if s else None, s.night if s else None, s.humidifier if s else None,
             s.sequence if s else None, self.rx_revision, b.valid, b.remote_pending, b.generation,
-            "none" if not b.valid else "live" if b.live else "captured", b.source,
+            "none" if not b.valid else "restored" if b.restored else "live" if b.live else "captured", b.source,
             s.raw.hex() if s else None, b.frame.raw.hex() if b.frame else None, self.tx_id if self.busy else None)
 
 

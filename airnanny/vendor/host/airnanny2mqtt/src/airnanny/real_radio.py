@@ -37,6 +37,7 @@ FIRMWARE_PROFILES = {
     # receive gain. Radio behaviour on the wire is identical, so the profile
     # is V34's, which is V33's.
     35: ('airnanny_dual_pan_runtime_v35', 'typed_type07_repeat_late_join', True),
+    36: ('airnanny_dual_pan_runtime_v36', 'typed_type07_repeat_late_join_query', True),
 }
 
 
@@ -201,6 +202,14 @@ class RealRadioTransport:
         return identifier
 
     def send_frame(self, ctx_id, mac_bytes_, tx_id, completion):
+        return self._send_application(ctx_id, mac_bytes_, tx_id, completion, 'TYPE07_FAN', 68)
+
+    def send_status_request(self, ctx_id, raw, tx_id, completion):
+        if self.firmware_version < 36:
+            return False
+        return self._send_application(ctx_id, raw, tx_id, completion, 'STATUS_REQUEST', 47)
+
+    def _send_application(self, ctx_id, mac_bytes_, tx_id, completion, verb, length):
         self._owner_only()
         b = self.by_context.get(ctx_id)
         if not self.application_ready(ctx_id):
@@ -210,7 +219,7 @@ class RealRadioTransport:
             mac = MAC.parse(raw)
             nwk = NWK.parse(mac.payload)
             aux = SecurityHeader.parse(nwk.payload)[0]
-            if (len(raw) != 68 or mac.fcf != 0x8861 or mac.destination_pan != b.pan
+            if (len(raw) != length or mac.fcf != 0x8861 or mac.destination_pan != b.pan
                     or mac.source_pan != b.pan or mac.source != b.short or mac.destination != 0
                     or nwk.fcf != 0x2208 or nwk.destination != 0xfffd or nwk.source != b.short
                     or nwk.radius != 60 or aux.control != 0x28 or aux.source_ieee != b.raw_ieee
@@ -222,7 +231,7 @@ class RealRadioTransport:
             self._used.add(b.slot)  # Never release after ambiguous write/disconnect.
             self._last_fc[b.slot] = aux.counter
             self._confirmation_after.pop(b.slot, None)
-            self._send('TYPE07_FAN', b.slot, raw=raw, tx_id=tx_id, callback=completion,
+            self._send(verb, b.slot, raw=raw, tx_id=tx_id, callback=completion,
                        session=1, generation=b.generation, epoch=b.epoch, attempt=b.attempt,
                        guard=b.guard, fc=aux.counter, hash=digest, mac=raw.hex())
             return True
@@ -424,7 +433,7 @@ class RealRadioTransport:
             # cannot be followed by a catch-up poll inside the firmware's 1 s
             # minimum. Missed periods are never made up in a burst.
             self._poll_due[p.slot] = self.clock.now_ms() + 1250
-        if (self.firmware_version >= 31 and p.verb == 'TYPE07_FAN'
+        if (self.firmware_version >= 31 and p.verb in ('TYPE07_FAN', 'STATUS_REQUEST')
                 and f['result'] == 'local_tx_ok'):
             self._poll_misses[p.slot] = 0  # matches V31's parent ACK success
         if self.firmware_version >= 30 and p.verb == 'MANAGEMENT_POLL':

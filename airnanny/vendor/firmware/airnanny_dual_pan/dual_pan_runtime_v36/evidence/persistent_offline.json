@@ -1,0 +1,56 @@
+{
+  "status": "OFFLINE_NATIVE_PASS",
+  "hardware_performed": false,
+  "tests": [
+    {
+      "name": "test_status_request",
+      "summary": "status_request: 52 checks, 0 failures",
+      "binary_sha256": "718afe7229cf2e6c0f5f679c45a6d90f2948f95a8a833af7a3a03b5a2338e99f"
+    },
+    {
+      "name": "test_application_repeat",
+      "summary": "application_repeat: 50 checks, 0 failures",
+      "binary_sha256": "3d4ec1cad73e3c2a95ab61195b206af10ee897b05657fa0e8729814f5d0c30b5"
+    },
+    {
+      "name": "test_mac_retry",
+      "summary": "20 checks, 0 failures",
+      "binary_sha256": "cdad36803cd1862c9d7a46b007259008d92c7a1254bb4424a0139a6c34b5823d"
+    },
+    {
+      "name": "test_id_handoff",
+      "summary": "id_handoff: 6 checks, 0 failures",
+      "binary_sha256": "e5d9328f02d945a513590ac006d5a79a38a50b08d5c4d4f4ea0b7c45141f6c1d"
+    },
+    {
+      "name": "test_persistent",
+      "summary": "persistent: 23 checks, 0 failures",
+      "binary_sha256": "2c6521bd7b64c9dcc090ebbb595c270ac6709b3394b88c3a4a6d8b6c65bd7324"
+    },
+    {
+      "name": "test_poll_reset",
+      "summary": "poll_reset_v31: 21 checks, 0 failures",
+      "binary_sha256": "79a47563afa86b3ff6cff4b45c9f4e50160a3f87ff05edc5120b24e40debac68"
+    },
+    {
+      "name": "test_radio_loss",
+      "summary": "radio_loss_v32: 2005 checks, 0 failures",
+      "binary_sha256": "6aad58df77f17b17a6124e3601a000f771dedaf69f803eddd3eb7794f1547184"
+    },
+    {
+      "name": "test_late_join",
+      "summary": "late_join_v33: 50 checks, 0 failures",
+      "binary_sha256": "86494ca348143a0fd1d03942dbdf0e161febba245e20364d350f9a975d464ee0"
+    }
+  ],
+  "v30_bug_reproduced": {
+    "summary": "poll_reset_v30_reproduction: 15 checks, 0 failures",
+    "binary_sha256": "4006186c365a99824c65c2dfb73700e8e03c9d795d479e3927710ac7d6422c1f"
+  },
+  "firmware_delta": [
+    "include/management.h",
+    "src/main.c",
+    "src/rejoin_transport.c"
+  ],
+  "unchanged_radio_driver": true
+}

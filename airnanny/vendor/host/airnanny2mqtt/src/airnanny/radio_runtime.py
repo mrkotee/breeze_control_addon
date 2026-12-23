@@ -41,8 +41,9 @@ class ProductionCounters:
         if (r['generation'] != binding.generation or r['recovery']['gate'] != binding.guard
                 or r['key_epoch_id'] != binding.epoch or intent['fc'] != fc):
             raise ValueError('stale durable application intent')
+        purpose = {'purpose': 'STATUS_REQUEST'} if tx_id.startswith('status-request:') else {}
         ledger.application('BURNED_BEFORE_CRYPTO', phase='BUILT_NEVER_RETRY',
-                           sha256=digest, host_tx_id=tx_id)
+                           sha256=digest, host_tx_id=tx_id, **purpose)
         ledger.application('BUILT_NEVER_RETRY', phase='HANDED_UNKNOWN_NO_RETRY')
 
     def local_complete(self, binding, tx_id, status, fields):
@@ -60,21 +61,66 @@ class ProductionCounters:
 
     def conclude_attempt(self, device):
         ledger = self.ledgers[device.config.context.identity]
-        intent = ledger.read()['recovery']['intents']['TYPE07']
-        if (intent.get('host_tx_id') != device.attempt_tx_id or intent.get('phase') != 'SENT'
+        record, intent, current = self._find_attempt(ledger, device.attempt_tx_id)
+        if (intent is not None and intent.get('phase') == 'CONCLUDED'
+                and intent.get('application_result') == 'UNCONFIRMED_BEFORE_STATUS_REQUEST'
+                and (intent.get('result') == 'local_tx_ok' or intent.get('retry_safe') is True)):
+            return  # Local TX settled before a query; no setter was replayed.
+        if (not current or intent is None or intent.get('phase') != 'SENT'
                 or not (intent.get('result') == 'local_tx_ok' or intent.get('retry_safe') is True)):
             raise ValueError('prior attempt is not safely completed')
         ledger.application('SENT', phase='CONCLUDED', application_result='UNCONFIRMED_BEFORE_NEW_ATTEMPT')
 
+    @staticmethod
+    def _find_attempt(ledger, token):
+        record = ledger.read()
+        recovery = record.get('recovery') or {}
+        current = recovery.get('intents', {}).get('TYPE07') or {}
+        found = [intent for intent in [current] + recovery.get('application_history', [])
+                 if intent.get('host_tx_id') == token and token is not None]
+        if len(found) > 1:
+            raise ValueError('duplicate durable application identity')
+        intent = found[0] if found else None
+        return record, intent, intent is current
+
+    def prepare_status_request(self, device):
+        """Retire only a physically settled setter, retaining its pending result.
+
+        The legacy TYPE07 journal slot is shared by explicitly labelled V36
+        queries. Archiving its safe local completion permits a fresh query
+        while POWER/NIGHT wait for another authenticated sample. It neither
+        concludes the logical setter nor authorizes repeating its bytes.
+        """
+        ledger = self.ledgers[device.config.context.identity]
+        record, intent, current = self._find_attempt(ledger, device.attempt_tx_id)
+        if intent is None:
+            return False
+        if (intent.get('phase') == 'CONCLUDED'
+                and intent.get('application_result') == 'UNCONFIRMED_BEFORE_STATUS_REQUEST'):
+            return True
+        if (not current or intent.get('phase') != 'SENT'
+                or not (intent.get('result') == 'local_tx_ok'
+                        or intent.get('retry_safe') is True and intent.get('result') in ('no_ack', 'invalid_ack', 'cca_fail'))):
+            return False
+        ledger.application('SENT', phase='CONCLUDED', application_result='UNCONFIRMED_BEFORE_STATUS_REQUEST')
+        return True
+
     def application_result(self, device):
         from .events import CommandCompleted
         ledger = self.ledgers[device.config.context.identity]
-        intent = (ledger.read().get('recovery') or {}).get('intents', {}).get('TYPE07') or {}
-        if intent.get('host_tx_id') != getattr(device, 'attempt_tx_id', device.tx_id) or intent.get('phase') != 'SENT':
+        record, intent, current = self._find_attempt(ledger, getattr(device, 'attempt_tx_id', device.tx_id))
+        if intent is None or not (intent.get('phase') == 'SENT'
+                or intent.get('phase') == 'CONCLUDED'
+                and intent.get('application_result') == 'UNCONFIRMED_BEFORE_STATUS_REQUEST'):
             return
-        ledger.application('SENT', phase='CONCLUDED',
-                           application_result='CONFIRMED' if isinstance(device.result, CommandCompleted) else 'FAILED_OR_UNKNOWN',
-                           match_revision=getattr(device.result, 'rx_revision', None))
+        updates = dict(phase='CONCLUDED',
+            application_result='CONFIRMED' if isinstance(device.result, CommandCompleted) else 'FAILED_OR_UNKNOWN',
+            match_revision=getattr(device.result, 'rx_revision', None))
+        if current:
+            ledger.application(intent['phase'], **updates)
+        else:
+            intent.update(updates)
+            ledger._write(record)  # Same owner and atomic authority; FCs never change.
 
 
 def restore_devices(ledgers, mqtt, *, repeat_commands=False, retry_commands=False, active_slots=None):

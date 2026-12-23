@@ -7,6 +7,33 @@ dual-PAN firmware.
 The add-on publishes state only from confirmed device state. A command sent
 from Home Assistant is never reflected as state until the device confirms it.
 
+## Operation without a powered remote (0.21.36, V36)
+
+The optional V36 firmware profile adds a separate, non-mutating request for
+an A7 status when no fresh report has arrived for ten seconds. Firmware
+`STATUS` remains a local dongle diagnostic; it does not query the appliance.
+Only an authenticated A7 reply updates Home Assistant. Query ACKs never
+confirm control commands.
+
+Genuine stock-command templates are saved separately for each device under
+`/data/state/control_templates`. After a restart, the saved identity/epoch
+and every known control field must match a fresh authenticated device status
+before it can be used. Diagnostics label this provenance `restored`, distinct
+from `live`. Unknown bytes are preserved; there is no factory fallback or
+construction of a command template from status bytes. A first installation,
+missing/corrupt cache or changed settings can still require one normal stock
+command to learn a matching template. POWER/NIGHT retain their extra genuine
+confirmation samples, which a status request can solicit after settled TX.
+
+**Updating this add-on does not flash the dongle.** V35 remains the default.
+Use `firmware_version: 36` only after installing the V36 application-only
+image on the amplified Holyiot dongle. Preserve MBR, bootloader and all
+host-side stores. The image is included under
+`vendor/firmware/airnanny_dual_pan/dual_pan_runtime_v36/releases/`.
+V33–V35 retain their behavior. New V36 behavior has passed offline C-dispatcher
+and host tests; physical compatibility and operation with unpowered remotes
+still require hardware verification.
+
 ## Commands after an unused reservation (0.21.35)
 
 Fixes commands becoming permanently `internal` even though device statuses
