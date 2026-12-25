@@ -12,6 +12,7 @@ sys.dont_write_bytecode = True
 import dual_store
 from airnanny.radio_service import ServiceLock
 from airnanny.service_snapshot import snapshot
+from airnanny.late_join_review import review_interrupted_join
 
 
 def main(argv=None):
@@ -31,6 +32,10 @@ def main(argv=None):
     with ServiceLock(args.state_dir / 'owner.lock'):
         report = snapshot(args.state_dir / 'state.json', paths,
                           validate_store=lambda slot, path: dual_store.read(slot, path=path))
+        from airnanny.radio_service import ServiceState
+        report['stopped_late_join_review'] = review_interrupted_join(
+            ServiceState(args.state_dir / 'state.json'), paths,
+            validate_store=lambda slot, path: dual_store.read(slot, path=path))
     print('AIRNANNY DIAGNOSTICS ONLY: bridge and radio not started', flush=True)
     print(json.dumps(report, indent=2, sort_keys=True), flush=True)
 

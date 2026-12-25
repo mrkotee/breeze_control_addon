@@ -538,6 +538,15 @@ def main():
     options=MqttRuntimeConfig(mqtt,tls=TlsConfig(enabled=args.mqtt_tls,ca_file=args.mqtt_ca),allow_non_loopback=args.mqtt_tls)
     with ServiceLock(LOCAL/'owner.lock'):
         state=ServiceState(LOCAL/'state.json')
+        from airnanny.late_join_review import REASON as join_review_reason, acknowledge_interrupted_join
+        requested=(os.environ.get('AIRNANNY_ACKNOWLEDGE_FAULT') or '').strip()
+        if requested==join_review_reason:
+            store=firmware_modules().dual_store
+            outcome=acknowledge_interrupted_join(state,requested,store.STORE_PATHS,
+                validate_store=lambda slot,path:store.read(slot,path=path))
+            print('Stopped late-join review: '+outcome,flush=True)
+            if outcome!='cleared':
+                raise ServiceBlocked('interrupted_late_join_review_not_permitted')
         latched=state.read()
         if latched['state']=='BLOCKED':
             # Printed before anything is attempted, because an appliance gives
@@ -591,7 +600,7 @@ def main():
         if acknowledged and state.acknowledgement_spent(acknowledged):
             print('acknowledgement for '+acknowledged+' was already used on this run;',flush=True)
             print('  clear the field so a returning fault still stops for a person',flush=True)
-        elif acknowledged:
+        elif acknowledged and acknowledged!=join_review_reason:
             if acknowledged in ('service_runtime_fault','radio_context_not_active','radio_unknown_tx_result'):
                 outcome=runtime_store_review(state,acknowledge=acknowledged)
             elif acknowledged == 'retained_recovery_failed_or_unknown' and rejoin_store_review(state)['permitted']:

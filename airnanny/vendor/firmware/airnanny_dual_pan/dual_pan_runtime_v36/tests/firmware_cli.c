@@ -18,7 +18,7 @@ static uint32_t mock_crc;
 /* The inherited suites drive one context, ctx1, which is the context they
  * bind with ctx=1. */
 #define H 1u
-static gate_event_t event;static bool has_event,bad_ack;
+static gate_event_t event;static bool has_event,bad_ack,suppress_rx_ack;
 static gate_event_t mock_ring[32];static unsigned mock_head,mock_tail;
 void gate_hw_init(void){}
 uint32_t gate_hw_now_us(void){return mock_time;}
@@ -63,7 +63,7 @@ int main(void){
              * frame the way gate_events.c does, rather than asserting a
              * context. assoc_filter_part is V25's single-context predicate and
              * is no longer on the admission path. */
-            uint8_t received=126;bool ack=immediate_ack&&dual_admit_part(raw,&received)==NRF_802154_RX_ERROR_NONE;
+            uint8_t received=126;bool ack=immediate_ack&&dual_admit_part(raw,&received)==NRF_802154_RX_ERROR_NONE&&!suppress_rx_ack;
             dual_header_t hdr;event.match=dual_addr_match(raw+1,n,dual_config_current(),&hdr);event.header=hdr;
             event.length=n;event.revision=++mock_revision;event.session=sessions[lowest_bound()].association.session;event.time_us=mock_time;
             /* Stamp the published configuration generation onto the event, as
@@ -121,6 +121,8 @@ int main(void){
         else if(!strcmp(input_line,"@NOACK"))mock_inline=false;
         else if(!strcmp(input_line,"@DROP"))mock_drops=1;
         else if(!strcmp(input_line,"@BADACK"))bad_ack=true;
+        else if(!strcmp(input_line,"@RXACKOFF"))suppress_rx_ack=true;
+        else if(!strcmp(input_line,"@RXACKON"))suppress_rx_ack=false;
         else if(!strcmp(input_line,"@SLEEPFAIL"))mock_sleep_ok=false;
         else if(!strcmp(input_line,"@RXSTARTFAIL"))mock_receive_ok=false;
         else if(!strcmp(input_line,"@CLOSE"))cdc_event(NULL,APP_USBD_CDC_ACM_USER_EVT_PORT_CLOSE);

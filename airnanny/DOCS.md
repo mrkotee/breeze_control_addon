@@ -7,6 +7,22 @@ dual-PAN firmware.
 The add-on publishes state only from confirmed device state. A command sent
 from Home Assistant is never reflected as state until the device confirms it.
 
+## Late-join acknowledgement loss (0.21.37)
+
+Fixes `late_join_parent_answer:MAC_ACK_NOT_CLEAN` terminating the bridge
+when an absent device returns. A lost local acknowledgement now leaves the
+bounded answer window open. A new attempt requires both complete settled
+request records and explicit firmware restart permission; the active peer
+stays running. Counters and source floors remain consumed.
+
+No dongle firmware update is required; keep the installed firmware profile.
+For the specific already stopped first-REJOIN boundary, diagnostic mode now
+prints `stopped_late_join_review`. After reviewing the original error, a
+permitted result can be acknowledged with
+`interrupted_late_join_requires_review` in `acknowledge_fault`, then normal
+startup. The same strict current-store review runs before serial opens.
+Other interrupted or unknown work is refused. Clear the option after use.
+
 ## Operation without a powered remote (0.21.36, V36)
 
 The optional V36 firmware profile adds a separate, non-mutating request for

@@ -217,7 +217,13 @@ class LateJoinRecovery:
                 self.response_revision=int(fields['revision']);self.due=self.now()+25
                 self.phase='SHORT' if kind=='REJOIN' else 'ACTIVE'
                 self.rx.clear();return
-            if result not in ('NOT_THIS_CONTEXT','AUTHENTICATED_NOT_A_RESPONSE'):
+            # An intact answer whose local MAC acknowledgement failed is
+            # not an accepted response. Keep the bounded receive window open:
+            # a fresh answer may still succeed; duplicates remain replay
+            # rejected above. If none succeeds, CHECK_STOP requires both the
+            # firmware's explicit restart permission and the complete durable
+            # TX lifecycle before a fresh guard/counter block is permitted.
+            if result not in ('NOT_THIS_CONTEXT','AUTHENTICATED_NOT_A_RESPONSE','MAC_ACK_NOT_CLEAN'):
                 raise ServiceBlocked('late_join_parent_answer:'+result)
         if self.now()>=self.due:
             self.failure=RuntimeError(f'no_authenticated_{kind}_response:ctx={self.slot}')
